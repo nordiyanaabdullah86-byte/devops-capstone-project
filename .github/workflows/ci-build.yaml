@@ -31,4 +31,4 @@ jobs:
 
       - name: Run unit tests with nosetests
         run: |
-          nosetests -v --with-spec --spec-color --with-coverage --cover-erase --cover-package=service
+          nosetests
