@@ -1,42 +1,34 @@
-"""
-Package: service
-Package for the application models and service routes
-"""
-import os
-import sys
-from flask import Flask
-from flask_cors import CORS
-from flask_talisman import Talisman
-from service import config
-from service.common import log_handlers
+name: ci-build
 
-# Create Flask application
-app = Flask(__name__)
-app.config.from_object(config)
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
 
-# Configure Talisman security headers and CORS policies
-talisman = Talisman(app)
-CORS(app)
+jobs:
+  build:
+    runs-on: ubuntu-latest
 
-# Import the routes After the Flask app is created
-# pylint: disable=wrong-import-position
-from service import routes, models  # noqa: F401, E402
-from service.common import error_handlers, log_handlers  # noqa: F401, E402
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
 
-# Set up logging for production
-log_handlers.init_logging(app, "gunicorn.error")
+      - name: Set up Python 3.9
+        uses: actions/setup-python@v4
+        with:
+          python-version: "3.9"
 
-app.logger.info(70 * "*")
-app.logger.info("  A C C O U N T   S E R V I C E   R U N N I N G  ".center(70, "*"))
-app.logger.info(70 * "*")
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
 
-try:
-    models.db.init_app(app)
-    with app.app_context():
-        models.db.create_all()
-except Exception as error:  # pylint: disable=broad-except
-    app.logger.critical("%s: Cannot continue", error)
-    # sys.exit(status.HTTP_400_BAD_REQUEST)
-    sys.exit(400)
+      - name: Lint code with flake8
+        run: |
+          flake8 service tests --count --select=E9,F63,F7,F82 --show-source --statistics
+          flake8 service tests --count --max-complexity=10 --max-line-length=127 --statistics
 
-app.logger.info("Service initialized!")
+      - name: Run unit tests with nosetests
+        run: |
+          nosetests
